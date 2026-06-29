@@ -1,0 +1,41 @@
+name: overguard
+
+on:
+  push:
+    branches: [main, develop, "feature/**", "fix/**", "release/**"]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  overguard:
+    name: Guardrail Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build overguard
+        run: go build -o overguard ./cmd/overguard
+
+      - name: Run overguard scan
+        run: ./overguard scan --dir . --format markdown --verbose --fail-on-threshold
+        continue-on-error: true  # set to false to make this a hard gate
+
+      - name: Upload scan report as artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: overguard-report
+          path: overguard-report.md
+          if-no-files-found: ignore
